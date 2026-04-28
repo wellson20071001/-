@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>大灣高中猴子大作戰 - AI 對話版</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --sand: #e3c18d;
+            --sky: #87ceeb;
+            --cactus: #2d5a27;
+            --steel: linear-gradient(90deg, #777, #bbb, #777);
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: "Microsoft JhengHei", Arial, sans-serif;
+            background: var(--sand);
+            background-image: 
+                radial-gradient(circle at 50% 120%, var(--sand) 0%, #c2a378 100%),
+                linear-gradient(to bottom, var(--sky) 0%, var(--sky) 40%, var(--sand) 40%, var(--sand) 100%);
+            height: 100vh;
+            cursor: none;
+        }
+
+        /* 鋼管滑鼠 */
+        #custom-cursor {
+            position: fixed;
+            width: 12px;
+            height: 120px;
+            background: var(--steel);
+            border-radius: 6px;
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%);
+            transform-origin: center center;
+            transition: transform 0.08s ease-out;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .cursor-active {
+            transform: translate(-50%, -50%) scale(0.25) rotate(135deg) !important;
+        }
+
+        /* 猴子 */
+        .monkey {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            background-image: url('https://onyourpsy-com.sfo3.cdn.digitaloceanspaces.com/wp-content/uploads/2018/01/pexels-photo-321552-e1515747468800.jpeg');
+            background-size: cover;
+            background-position: center;
+            border: 3px solid #fff;
+            border-radius: 50%;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            z-index: 10;
+            transition: transform 0.2s;
+        }
+
+        /* 隱藏原生滑鼠但在輸入框除外 */
+        .can-touch { cursor: auto; }
+        
+        /* 思考動畫 */
+        .typing-dot {
+            animation: typing 1.4s infinite;
+        }
+        @keyframes typing {
+            0%, 80%, 100% { opacity: 0; }
+            40% { opacity: 1; }
+        }
+
+        /* 遊戲裝飾 */
+        .cactus {
+            position: absolute;
+            bottom: 0;
+            width: 50px;
+            height: 120px;
+            background: var(--cactus);
+            border-radius: 25px 25px 0 0;
+            opacity: 0.6;
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen">
+
+    <!-- 導覽列 -->
+    <nav class="fixed top-0 left-0 w-full flex justify-center items-center bg-stone-800/80 p-4 z-[100] shadow-lg backdrop-blur-sm">
+        <button onclick="showIntro()" class="bg-amber-200 border-2 border-stone-700 text-stone-800 px-6 py-2 mx-2 rounded-lg font-bold hover:bg-amber-100 transition-all">遊戲介紹</button>
+        <button onclick="startGame()" class="bg-amber-200 border-2 border-stone-700 text-stone-800 px-6 py-2 mx-2 rounded-lg font-bold hover:bg-amber-100 transition-all">遊戲開始</button>
+        <button onclick="endGame()" class="bg-amber-200 border-2 border-stone-700 text-stone-800 px-6 py-2 mx-2 rounded-lg font-bold hover:bg-amber-100 transition-all">遊戲結束</button>
+    </nav>
+
+    <!-- 分數顯示 -->
+    <div id="score-board" class="fixed top-24 left-6 bg-white/30 px-6 py-2 rounded-full text-2xl font-bold text-stone-800 backdrop-blur-md z-50">
+        分數：<span id="score">0</span>
+    </div>
+
+    <!-- 鋼管滑鼠 -->
+    <div id="custom-cursor"></div>
+
+    <!-- 遊戲區域 -->
+    <div id="game-area" class="flex-grow relative"></div>
+
+    <!-- AI 對話面板 -->
+    <div id="ai-panel" class="fixed bottom-6 right-6 w-80 md:w-96 bg-white/95 rounded-2xl shadow-2xl z-[200] flex flex-col overflow-hidden border-2 border-amber-200 backdrop-blur-sm transition-transform duration-300">
+        <!-- 頂部設定區 -->
+        <div class="p-3 bg-stone-100 border-b space-y-2">
+            <div class="flex items-center space-x-2">
+                <input id="api-key-input" type="password" placeholder="貼上您的 Gemini API Key" class="can-touch flex-grow text-xs p-2 rounded border focus:ring-2 focus:ring-amber-400 outline-none">
+            </div>
+            <select id="ai-style" class="can-touch w-full text-xs p-2 rounded border bg-white focus:ring-2 focus:ring-amber-400 outline-none">
+                <option value="調皮的大灣猴子">風格：調皮的大灣猴子 (吱吱！)</option>
+                <option value="嚴肅的大灣高中主任">風格：嚴肅的大灣高中主任 (咳！)</option>
+                <option value="迷路的沙漠旅人">風格：迷路的沙漠旅人 (水...)</option>
+            </select>
+        </div>
+        
+        <!-- 訊息顯示區 -->
+        <div id="chat-messages" class="h-64 overflow-y-auto p-4 space-y-4 text-sm flex flex-col">
+            <div class="bg-amber-100 p-3 rounded-tr-xl rounded-bl-xl rounded-br-xl self-start max-w-[85%] text-stone-700">
+                吱吱！我是大灣猴子，輸入 API Key 後可以跟我聊天喔！
+            </div>
+        </div>
+
+        <!-- 輸入發送區 -->
+        <div class="p-3 bg-white border-t flex space-x-2">
+            <input id="user-input" type="text" placeholder="輸入訊息..." class="can-touch flex-grow p-2 text-sm border rounded-lg focus:ring-2 focus:ring-amber-400 outline-none">
+            <button onclick="sendMessage()" class="can-touch bg-amber-500 text-white px-4 py-2 rounded-lg font-bold hover:bg-amber-600 transition-colors">發送</button>
+        </div>
+    </div>
+
+    <!-- 彈窗 -->
+    <div id="overlay" class="fixed inset-0 bg-black/70 flex justify-center items-center z-[3000]">
+        <div class="bg-amber-50 p-10 rounded-3xl max-w-md w-full text-center border-8 border-amber-200 shadow-2xl">
+            <div id="modal-content">
+                <h1 class="text-3xl font-bold text-stone-800 mb-4">大灣高中猴子大作戰</h1>
+                <p class="text-stone-600 leading-relaxed mb-6">在大灣高中的沙漠秘境中，擊退淘氣的猴子！<br>現在可以透過右下角 AI 面板與猴子聊天。</p>
+                <p class="text-red-500 font-bold mb-6">⚠️ 遊戲音量較小，請盡量開大聲音</p>
+                <button onclick="startGame()" class="bg-green-700 text-white px-10 py-3 rounded-xl text-xl font-bold shadow-lg hover:scale-105 transition-transform">開始冒險</button>
+            </div>
+        </div>
+    </div>
+
+    <audio id="pipe-sound" src="https://assets.mixkit.co/active_storage/sfx/2045/2045-preview.mp3"></audio>
+
+    <script>
+        const cursor = document.getElementById('custom-cursor');
+        const gameArea = document.getElementById('game-area');
+        const scoreDisplay = document.getElementById('score');
+        const overlay = document.getElementById('overlay');
+        const modalContent = document.getElementById('modal-content');
+        const pipeSound = document.getElementById('pipe-sound');
+        const chatMessages = document.getElementById('chat-messages');
+        const userInput = document.getElementById('user-input');
+        const apiKeyInput = document.getElementById('api-key-input');
+        const aiStyle = document.getElementById('ai-style');
+
+        let score = 0;
+        let gameRunning = false;
+        let spawnTimer;
+
+        // --- AI 核心功能 ---
+
+        async function sendMessage() {
+            const text = userInput.value.trim();
+            const key = apiKeyInput.value.trim();
+            
+            if (!text) return;
+            if (!key) {
+                appendMessage('系統', '請先在上方輸入您的 Gemini API Key 喔！吱吱！');
+                return;
+            }
+
+            appendMessage('玩家', text);
+            userInput.value = '';
+            
+            const loadingId = appendLoading();
+            
+            const systemPrompt = `你是一位角色扮演者，目前的人設是「${aiStyle.value}」。這是在一個叫做「大灣高中猴子大作戰」的網頁遊戲中。玩家現在的分數是 ${score} 分。請以此人設回覆玩家，語氣要生動。`;
+
+            try {
+                const response = await callGeminiAPI(text, systemPrompt, key);
+                removeLoading(loadingId);
+                appendMessage('AI', response);
+            } catch (error) {
+                removeLoading(loadingId);
+                const userFriendlyError = translateError(error.message);
+                appendMessage('系統', `😵 哎呀！${userFriendlyError}`);
+            }
+        }
+
+        async function callGeminiAPI(prompt, systemInstruction, key) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${key}`;
+            
+            // 指數退避實作
+            for (let i = 0; i < 5; i++) {
+                try {
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: prompt }] }],
+                            systemInstruction: { parts: [{ text: systemInstruction }] }
+                        })
+                    });
+
+                    if (res.status === 429) throw new Error('QUOTA_EXCEEDED');
+                    if (res.status === 401 || res.status === 403) throw new Error('INVALID_KEY');
+                    if (!res.ok) throw new Error('SERVER_ERROR');
+
+                    const data = await res.json();
+                    return data.candidates[0].content.parts[0].text;
+                } catch (e) {
+                    if (e.message === 'QUOTA_EXCEEDED' && i < 4) {
+                        await new Promise(r => setTimeout(r, Math.pow(2, i) * 1000));
+                        continue;
+                    }
+                    throw e;
+                }
+            }
+        }
+
+        function translateError(errCode) {
+            switch (errCode) {
+                case 'QUOTA_EXCEEDED':
+                    return '你問太快了，猴子腦袋轉不過來！請稍等幾秒再試試。';
+                case 'INVALID_KEY':
+                    return '你的 API Key 好像貼錯了或是過期了，請檢查一下喔！';
+                case 'SERVER_ERROR':
+                    return 'Gemini 伺服器怪怪的，可能是網路不穩或官方在維修。';
+                default:
+                    return '發生了未知的錯誤，請檢查網路連線。';
+            }
+        }
+
+        function appendMessage(sender, text) {
+            const msgDiv = document.createElement('div');
+            const isPlayer = sender === '玩家';
+            msgDiv.className = `p-3 rounded-xl max-w-[85%] ${isPlayer ? 'bg-amber-500 text-white self-end rounded-tr-none' : 'bg-stone-200 text-stone-700 self-start rounded-tl-none'}`;
+            msgDiv.innerText = text;
+            chatMessages.appendChild(msgDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function appendLoading() {
+            const id = 'loading-' + Date.now();
+            const loadDiv = document.createElement('div');
+            loadDiv.id = id;
+            loadDiv.className = 'bg-stone-100 p-3 rounded-xl self-start max-w-[85%] flex space-x-1';
+            loadDiv.innerHTML = `
+                <span class="text-stone-500 text-xs">思考中</span>
+                <div class="flex space-x-1 items-center">
+                    <div class="w-1 h-1 bg-stone-400 rounded-full typing-dot"></div>
+                    <div class="w-1 h-1 bg-stone-400 rounded-full typing-dot" style="animation-delay: 0.2s"></div>
+                    <div class="w-1 h-1 bg-stone-400 rounded-full typing-dot" style="animation-delay: 0.4s"></div>
+                </div>
+            `;
+            chatMessages.appendChild(loadDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            return id;
+        }
+
+        function removeLoading(id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        }
+
+        // --- 遊戲邏輯 ---
+
+        document.addEventListener('mousemove', (e) => {
+            cursor.style.left = e.clientX + 'px';
+            cursor.style.top = e.clientY + 'px';
+            if (!cursor.classList.contains('cursor-active')) {
+                cursor.style.transform = `translate(-50%, -50%)`;
+            }
+        });
+
+        document.addEventListener('mousedown', (e) => {
+            // 如果點擊的是 UI 元素，不觸發鋼管動畫
+            if (e.target.classList.contains('can-touch') || e.target.closest('#ai-panel') || e.target.closest('nav')) {
+                return;
+            }
+            cursor.classList.add('cursor-active');
+            pipeSound.currentTime = 0;
+            pipeSound.play().catch(() => {});
+        });
+
+        document.addEventListener('mouseup', () => {
+            cursor.classList.remove('cursor-active');
+        });
+
+        function showIntro() {
+            gameRunning = false;
+            clearInterval(spawnTimer);
+            overlay.style.display = 'flex';
+            document.getElementById('modal-content').innerHTML = `
+                <h1 class="text-3xl font-bold text-stone-800 mb-4">遊戲介紹</h1>
+                <p class="text-stone-600 leading-relaxed mb-6">這是一個結合 AI 聊天的大灣冒險。<br>點擊猴子獲得分數，右下角可以跟猴子哈啦！</p>
+                <button onclick="startGame()" class="bg-amber-600 text-white px-10 py-3 rounded-xl text-xl font-bold hover:bg-amber-700 transition-colors">我知道了</button>
+            `;
+        }
+
+        function startGame() {
+            gameRunning = true;
+            score = 0;
+            scoreDisplay.innerText = score;
+            overlay.style.display = 'none';
+            gameArea.innerHTML = ''; 
+            
+            for(let i=0; i<8; i++) {
+                const cactus = document.createElement('div');
+                cactus.className = 'cactus';
+                cactus.style.left = Math.random() * 95 + 'vw';
+                cactus.style.height = (80 + Math.random() * 100) + 'px';
+                gameArea.appendChild(cactus);
+            }
+
+            if(spawnTimer) clearInterval(spawnTimer);
+            spawnTimer = setInterval(spawnMonkey, 1000);
+        }
+
+        function spawnMonkey() {
+            if(!gameRunning) return;
+            const monkey = document.createElement('div');
+            monkey.className = 'monkey';
+            monkey.style.left = Math.random() * (window.innerWidth - 100) + 'px';
+            monkey.style.top = (Math.random() * (window.innerHeight - 300) + 150) + 'px';
+
+            const move = () => {
+                if(!monkey.parentElement) return;
+                monkey.style.transition = 'all 2s ease-in-out';
+                monkey.style.left = Math.random() * (window.innerWidth - 100) + 'px';
+                monkey.style.top = (Math.random() * (window.innerHeight - 300) + 150) + 'px';
+            };
+            setTimeout(move, 50);
+
+            monkey.addEventListener('mousedown', (e) => {
+                if(!gameRunning) return;
+                score += 10;
+                scoreDisplay.innerText = score;
+                monkey.style.transform = 'scale(0)';
+                setTimeout(() => monkey.remove(), 200);
+                e.stopPropagation(); 
+            });
+            gameArea.appendChild(monkey);
+            setTimeout(() => { if(monkey.parentElement) monkey.remove(); }, 4000);
+        }
+
+        function endGame() {
+            gameRunning = false;
+            clearInterval(spawnTimer);
+            overlay.style.display = 'flex';
+            document.getElementById('modal-content').innerHTML = `
+                <h1 class="text-3xl font-bold text-stone-800 mb-4">遊戲結束</h1>
+                <p class="text-stone-600 mb-2">任務完成！你在沙漠中擊退了無數大灣猴。</p>
+                <div class="text-5xl font-black text-amber-600 mb-8">${score} 分</div>
+                <button onclick="startGame()" class="bg-green-700 text-white px-10 py-3 rounded-xl text-xl font-bold hover:bg-green-800 transition-colors">再玩一次</button>
+            `;
+        }
+
+        // Enter 鍵發送訊息
+        userInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+    </script>
+</body>
+</html>
